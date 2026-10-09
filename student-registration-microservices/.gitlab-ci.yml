@@ -1,0 +1,51 @@
+stages:
+  - test
+  - package
+  - image
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  DOCKER_TLS_CERTDIR: "/certs"
+  DOCKER_HOST: "tcp://docker:2376"
+  DOCKER_TLS_VERIFY: "1"
+  DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
+
+cache:
+  paths:
+    - .m2/repository/
+
+test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - mvn -B test
+
+package:
+  stage: package
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - mvn -B -DskipTests package
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - student-service/target/*.jar
+      - course-service/target/*.jar
+      - enrollment-service/target/*.jar
+
+docker-images:
+  stage: image
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      alias: docker
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+  script:
+    - docker build -t "$CI_REGISTRY_IMAGE/student-service:$CI_COMMIT_SHA" -f student-service/Dockerfile .
+    - docker build -t "$CI_REGISTRY_IMAGE/course-service:$CI_COMMIT_SHA" -f course-service/Dockerfile .
+    - docker build -t "$CI_REGISTRY_IMAGE/enrollment-service:$CI_COMMIT_SHA" -f enrollment-service/Dockerfile .
+    - docker push "$CI_REGISTRY_IMAGE/student-service:$CI_COMMIT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE/course-service:$CI_COMMIT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE/enrollment-service:$CI_COMMIT_SHA"
+  rules:
+    - if: '$CI_COMMIT_BRANCH'
