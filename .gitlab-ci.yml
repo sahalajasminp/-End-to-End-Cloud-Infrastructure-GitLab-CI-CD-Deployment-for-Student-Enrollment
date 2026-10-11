@@ -1,7 +1,7 @@
 stages:
     - build
     - test
-    - package
+    
 
 cache:
   paths:
@@ -20,8 +20,21 @@ build_services:
     script:
      - mvn install
      - echo "building $SERVICE"
-     - mvn -B -f "$SERVICE/pom.xml" package -DskipTests
+     - mvn -B -f "$SERVICE/pom.xml" compile
     artifacts:
       paths:
        - $SERVICE/target/*.jar
       expire_in: 1 week
+
+test_services:
+  stage: test
+  image:  maven:3.9-eclipse-temurin-21
+  parallel:
+    matrix:
+       - SERVICE:
+         - course-service
+         - enrollment-service
+         - student-service
+  script: 
+    - echo  "test $SERVICE"
+    - mvn -B -f "$SERVICE/pom.xml" test
