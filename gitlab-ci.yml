@@ -1,0 +1,27 @@
+stages:
+    - build
+    - test
+    - package
+
+cache:
+  paths:
+    - .m2/repository/
+  
+default:
+    tags:
+      - aug
+      - docker
+
+build_services:
+    stage: build
+    image: maven:3.9-eclipse-temurin-21
+    parallel:
+     matrix:
+         - SERVICE: 
+           - course-service
+           - enrollment-service
+           - student-service
+    script:
+     - mvn install
+     - echo "building $SERVICE"
+     - mvn -B -f "$SERVICE/pom.xml" compile
