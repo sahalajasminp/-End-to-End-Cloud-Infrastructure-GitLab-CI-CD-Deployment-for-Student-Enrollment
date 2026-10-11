@@ -11,5 +11,6 @@
   <modules>
     <module>student-service</module>
     <module>enrollment-service</module>
+    <module>course-service</module>
   </modules>
 </project>
