@@ -20,4 +20,4 @@ build_services:
     script:
      - mvn install
      - echo "building $SERVICE"
-     - mvn -B -f "$SERVICE/pom.xml" compile
+     - mvn -B -f "$SERVICE/pom.xml" install
