@@ -50,5 +50,5 @@ package_services:
 
   artifacts:
     paths:
-      - target/*.jar
+      - $SERVICE/target/*.jar
     expire_in: 1 week
