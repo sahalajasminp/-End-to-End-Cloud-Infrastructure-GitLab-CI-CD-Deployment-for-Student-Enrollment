@@ -7,10 +7,6 @@ cache:
   paths:
     - .m2/repository/
   
-default:
-    tags:
-      - aug
-      - docker
 
 build_services:
     stage: build
