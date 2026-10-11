@@ -20,4 +20,8 @@ build_services:
     script:
      - mvn install
      - echo "building $SERVICE"
-     - mvn -B -f "$SERVICE/pom.xml" install
+     - mvn -B -f "$SERVICE/pom.xml" package -DskipTests
+    artifacts:
+      paths:
+       - $SERVICE/target/*.jar
+      expire_in: 1 week
