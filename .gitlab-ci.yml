@@ -1,7 +1,16 @@
 stages:
     - build
-    - package
-    - deploy
+    - docker_build
+    - docker_push
+
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  DOCKER_HOST: "tcp://docker:2376"
+  DOCKER_TLS_CERTDIR: "/certs"
+  DOCKER_TLS_VERIFY: "1"
+  DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
+
     
 
 cache:
@@ -21,11 +30,53 @@ build_services:
   script:
      - mvn install
      - echo "building $SERVICE"
-     - mvn -B -f "$SERVICE/pom.xml" compile
+     - mvn -B -f "$SERVICE/pom.xml" install
      
   artifacts:
     paths:
       - $SERVICE/target/*.jar
     expire_in: 1 week
+
+
+docker_build:
+  stage: docker_build
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      alias: docker
+  parallel:
+    matrix:
+      - SERVICE:
+          - course-service
+          - enrollment-service
+          - student-service
+  script:
+   ## - echo "bilding docker images for $SERVICE"
+    ##- docker build -t "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"  "$SERVICE"
+    ##- docker save -o  "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"
+  ##artifacts:
+    ##paths:
+      ##- "$SERVICE.tar"
+    ##expire_in: 1 day
+
+##docker_push:
+  ##stage: docker_push
+  ##image: docker:27-cli
+  ##services:
+    ##- name: docker:27-dind
+      ##alias: docker
+##  parallel:
+  ##  matrix:
+    ##  - SERVICE:
+      ##    - course-service
+        ###- student-service
+
+ # script:
+  #  - echo "push docker image to container registry"
+   # - docker login registry.gitlab.com
+    #- docker load -i "$SERVICE-image.tar"
+    -# docker push "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"
+
+
 
 
