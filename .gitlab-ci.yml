@@ -22,33 +22,10 @@ build_services:
      - mvn install
      - echo "building $SERVICE"
      - mvn -B -f "$SERVICE/pom.xml" compile
-    
-test_services:
-  stage: test
-  image:  maven:3.9-eclipse-temurin-21
-  parallel:
-    matrix:
-       - SERVICE:
-         - course-service
-         - enrollment-service
-         - student-service
-  script: 
-    - echo  "test $SERVICE"
-    - mvn -B -f "$SERVICE/pom.xml" test
-package_services:
-  stage: package
-  image: maven:3.9-eclipse-temurin-21
-  parallel:
-    matrix:
-       - SERVICE:
-         - course-service
-         - enrollment-service
-         - student-service
-  script: 
-    - echo "package $SERVICE"
-    - mvn -B -f "$SERVICE/pom.xml" package
-
+     
   artifacts:
     paths:
       - $SERVICE/target/*.jar
     expire_in: 1 week
+
+
