@@ -6,6 +6,6 @@ COPY src ./src
 RUN mvn clean package -DskipTests
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-COPY --from=builder /enrollment-service/target/*.jar app.jar
+COPY --from=builder /app/target/*.jar app.jar
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", " enrollment-service-0.0.1-SNAPSHOT.jar"]
