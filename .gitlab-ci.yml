@@ -51,31 +51,32 @@ docker_build:
           - enrollment-service
           - student-service
   script:
-   ## - echo "bilding docker images for $SERVICE"
-    ##- docker build -t "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"  "$SERVICE"
-    ##- docker save -o  "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"
-  ##artifacts:
-    ##paths:
-      ##- "$SERVICE.tar"
-    ##expire_in: 1 day
+   - echo "bilding docker images for $SERVICE"
+   - docker build -t "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"  "$SERVICE"
+   - docker save -o "$SERVICE.tar" "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"
+  artifacts:
+    paths:
+      - "$SERVICE.tar"
+    expire_in: 1 day
 
-##docker_push:
-  ##stage: docker_push
-  ##image: docker:27-cli
-  ##services:
-    ##- name: docker:27-dind
-      ##alias: docker
-##  parallel:
-  ##  matrix:
-    ##  - SERVICE:
-      ##    - course-service
-        ###- student-service
+docker_push:
+  stage: docker_push
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      alias: docker
+  parallel:
+    matrix:
+     - SERVICE:
+      - course-service
+      - enrollment-service
+      - student-service
 
- # script:
-  #  - echo "push docker image to container registry"
-   # - docker login registry.gitlab.com
-    #- docker load -i "$SERVICE-image.tar"
-    -# docker push "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"
+  script:
+   - echo "push docker image to container registry"
+   - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+   - docker load -i "$SERVICE.tar"
+   - docker push "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"
 
 
 
