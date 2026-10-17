@@ -67,10 +67,10 @@ docker_push:
       alias: docker
   parallel:
     matrix:
-     - SERVICE:
-      - course-service
-      - enrollment-service
-      - student-service
+      - SERVICE:
+          - course-service
+          - enrollment-service
+          - student-service
 
   script:
    - echo "push docker image to container registry"
