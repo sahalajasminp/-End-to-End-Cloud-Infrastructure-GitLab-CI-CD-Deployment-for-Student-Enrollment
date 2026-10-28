@@ -1,7 +1,7 @@
 stages:
     - build
-    - docker_build
-    - docker_push
+    - package
+    - deploy
 
 
 variables:
@@ -38,8 +38,8 @@ build_services:
     expire_in: 1 week
 
 
-docker_build:
-  stage: docker_build
+docker_package:
+  stage: package
   image: docker:27-cli
   services:
     - name: docker:27-dind
@@ -72,12 +72,17 @@ docker_push:
           - enrollment-service
           - student-service
 
+  needs:
+    - job: docker_package
+      artifacts: true
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   script:
-   - echo "push docker image to container registry"
-   - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-   - docker load -i "$SERVICE.tar"
-   - docker tag "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"  "registry.gitlab.com/techmindz-group1251136/student-enrollment"
-   - docker push "registry.gitlab.com/techmindz-group1251136/student-enrollment"
-
+    - IMAGE="$CI_REGISTRY_IMAGE/$SERVICE"
+    - echo "pushing $IMAGE"
+    - docker load -i "$SERVICE.tar"
+    - docker tag "$IMAGE:$CI_COMMIT_SHORT_SHA" "$IMAGE:latest"
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:latest"
 
 
