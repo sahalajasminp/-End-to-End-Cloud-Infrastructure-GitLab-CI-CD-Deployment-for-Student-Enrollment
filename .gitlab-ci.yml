@@ -28,7 +28,6 @@ build_services:
            - enrollment-service
            - student-service
   script:
-     - mvn install
      - echo "building $SERVICE"
      - mvn -B -f "$SERVICE/pom.xml" install
      
