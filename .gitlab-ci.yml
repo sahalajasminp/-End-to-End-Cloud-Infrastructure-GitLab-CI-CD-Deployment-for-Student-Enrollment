@@ -95,8 +95,6 @@ docker_push:
 deploy_student_app:
   stage: deploy
   image: python:3.12-slim
-  needs:
-    - terraform_apply
   before_script:
     - apt-get update
     - apt-get install -y --no-install-recommends python3-pip
