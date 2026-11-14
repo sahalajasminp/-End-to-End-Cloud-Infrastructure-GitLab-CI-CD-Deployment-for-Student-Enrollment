@@ -86,8 +86,15 @@ docker_push:
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
 
+.add_private_key: &add_ssh_key
+  - mkdir -p ~/.ssh
+  - cat $SSH_PRIVATE_KEY > ~/.ssh/id_rsa
+  - chmod 400 ~/.ssh/id_rsa
 
-
+.install_ansible: &install_ansible
+  - apk update
+  - apk add python3
+  - apk add ansible
 
 
 
