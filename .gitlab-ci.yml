@@ -88,15 +88,7 @@ docker_push:
 
 
 
-.add_private_key: 
-  - mkdir -p ~/.ssh
-  - cat $SSH_PRIVATE_KEY > ~/.ssh/id_rsa
-  - chmod 400 ~/.ssh/id_rsa
 
-.install_ansible: 
-  - apk update
-  - apk add python3
-  - apk add ansible
 
 
 
