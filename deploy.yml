@@ -21,8 +21,6 @@
           metadata:
             name: "{{ namespace }}"
 
-    # Deployments
-
     - name: Create course Deployment
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
@@ -45,10 +43,10 @@
               spec:
                 containers:
                   - name: course-service
-                    image: registry.gitlab.com/techmindz-group1251136/student-enrollment/course-service:latest
+                    image: "{{ registry }}/course-service:{{ image_tag }}"
                     imagePullPolicy: Always
                     ports:
-                      - containerPort: 8082
+                      - containerPort: 8081
 
     - name: Create enrollment Deployment
       kubernetes.core.k8s:
@@ -72,7 +70,7 @@
               spec:
                 containers:
                   - name: enrollment-service
-                    image: registry.gitlab.com/techmindz-group1251136/student-enrollment/enrollment-service
+                    image: "{{ registry }}/enrollment-service:{{ image_tag }}"
                     imagePullPolicy: Always
                     ports:
                       - containerPort: 8082
@@ -99,12 +97,10 @@
               spec:
                 containers:
                   - name: student-service
-                    image:  registry.gitlab.com/techmindz-group1251136/student-enrollment/student-service
+                    image: "{{ registry }}/student-service:{{ image_tag }}"
                     imagePullPolicy: Always
                     ports:
                       - containerPort: 8083
-
-    # Internal ClusterIP Services
 
     - name: Create course ClusterIP Service
       kubernetes.core.k8s:
@@ -123,7 +119,7 @@
             ports:
               - name: http
                 port: 8081
-                targetPort: 8082
+                targetPort: 8081
                 protocol: TCP
 
     - name: Create enrollment ClusterIP Service
@@ -166,8 +162,6 @@
                 targetPort: 8083
                 protocol: TCP
 
-    # Ingress
-
     - name: Create Ingress routes
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
@@ -191,7 +185,6 @@
                           name: course-service
                           port:
                             number: 8081
-
                     - path: /api/enrollments
                       pathType: Prefix
                       backend:
@@ -199,7 +192,6 @@
                           name: enrollment-service
                           port:
                             number: 8082
-
                     - path: /api/students
                       pathType: Prefix
                       backend:
