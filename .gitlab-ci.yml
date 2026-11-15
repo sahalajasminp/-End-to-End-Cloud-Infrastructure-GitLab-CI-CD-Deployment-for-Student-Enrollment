@@ -110,6 +110,7 @@ deploy_student_app:
   stage: deploy
   tags:
     - aug
+    - Docker
   image: python:3.12-slim
   before_script:
     - apt-get update
