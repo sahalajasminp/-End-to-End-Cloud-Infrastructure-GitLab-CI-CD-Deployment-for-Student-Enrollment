@@ -25,6 +25,7 @@ build_services:
            - course-service
            - enrollment-service
            - student-service
+           
   script:
      - echo "building $SERVICE"
      - mvn -B -f "$SERVICE/pom.xml" install
@@ -76,7 +77,7 @@ docker_push:
       - SERVICE:
           - course-service
           - enrollment-service
-          - student-service 
+          - student-service
           - frontend
 
   needs:
@@ -111,7 +112,8 @@ deploy_student_app:
   before_script:
     - apt-get update
     - apt-get install -y --no-install-recommends python3-pip
-    - pip install ansible kubernetes
+    - python3.13 -m pip install --break-system-packages kubernetes
+    - pip install ansible
     - ansible-galaxy collection install -r requirements.yml
   script:
     - ansible-playbook -i inventory.ini deploy.yml
