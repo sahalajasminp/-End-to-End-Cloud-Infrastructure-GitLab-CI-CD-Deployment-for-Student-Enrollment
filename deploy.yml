@@ -102,6 +102,34 @@
                     ports:
                       - containerPort: 8083
 
+
+    - name: Create frontend Deployment
+      kubernetes.core.k8s:
+        kubeconfig: "{{ kubeconfig_path }}"
+        state: present
+        namespace: "{{ namespace }}"
+        definition:
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: frontend
+          spec:
+            replicas: 1
+            selector:
+              matchLabels:
+                app: frontend
+            template:
+              metadata:
+                labels:
+                  app: frontend
+              spec:
+                containers:
+                  - name: frontend
+                    image: "{{ registry }}/frontend:{{ image_tag }}"
+                    imagePullPolicy: Always
+                    ports:
+                      - containerPort: 80
+
     - name: Create course ClusterIP Service
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
@@ -162,6 +190,26 @@
                 targetPort: 8083
                 protocol: TCP
 
+    - name: Create frontend ClusterIP Service
+      kubernetes.core.k8s:
+        kubeconfig: "{{ kubeconfig_path }}"
+        state: present
+        namespace: "{{ namespace }}"
+        definition:
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: frontend
+          spec:
+            type: ClusterIP
+            selector:
+              app: frontend
+            ports:
+              - name: http
+                port: 80
+                targetPort: 80
+                protocol: TCP
+
     - name: Create Ingress routes
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
@@ -199,3 +247,10 @@
                           name: student-service
                           port:
                             number: 8083
+                    - path: /
+                      pathType: Prefix
+                      backend:
+                        service:
+                          name: frontend
+                          port:
+                            number: 80
