@@ -10,10 +10,6 @@ variables:
   DOCKER_TLS_CERTDIR: ""
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
 
-default:
-  tags: 
-    - aug
-    - Docker
 
 cache:
   paths:
