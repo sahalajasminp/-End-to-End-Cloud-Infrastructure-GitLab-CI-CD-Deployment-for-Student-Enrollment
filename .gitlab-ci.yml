@@ -2,19 +2,14 @@ stages:
     - build
     - package
     - docker_push
+    - deploy
 
 
 variables:
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_TLS_CERTDIR: ""
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
-  DOCKER_HOST: "tcp://docker:2376"
-  DOCKER_TLS_CERTDIR: "/certs"
-  DOCKER_TLS_VERIFY: "1"
-  DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
 
-default:
-  tags: 
-    - aug
-    - Docker
 
 cache:
   paths:
@@ -30,6 +25,7 @@ build_services:
            - course-service
            - enrollment-service
            - student-service
+           
   script:
      - echo "building $SERVICE"
      - mvn -B -f "$SERVICE/pom.xml" install
@@ -38,6 +34,14 @@ build_services:
     paths:
       - $SERVICE/target/*.jar
     expire_in: 1 week
+
+build_frontend:
+  stage: build
+  image: node:22-alpine
+  script:
+    - cd frontend
+    - npm ci
+    - npm run build
 
 
 docker_package:
@@ -52,6 +56,7 @@ docker_package:
           - course-service
           - enrollment-service
           - student-service
+          - frontend
   script:
    - echo "bilding docker images for $SERVICE"
    - docker build -t "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"  "$SERVICE"
@@ -73,6 +78,7 @@ docker_push:
           - course-service
           - enrollment-service
           - student-service
+          - frontend
 
   needs:
     - job: docker_package
@@ -87,4 +93,30 @@ docker_push:
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
 
+.add_private_key: &add_ssh_key
+  - mkdir -p ~/.ssh
+  - cat $SSH_PRIVATE_KEY > ~/.ssh/id_rsa
+  - chmod 400 ~/.ssh/id_rsa
 
+.install_ansible: &install_ansible
+  - apk update
+  - apk add python3
+  - apk add ansible
+
+
+
+
+deploy_student_app:
+  stage: deploy
+  image: python:3.12-slim
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends python3-pip
+    - pip install ansible kubernetes
+    - ansible-galaxy collection install -r requirements.yml
+  script:
+    - ansible-playbook -i inventory.ini deploy.yml
+  environment:
+    name: production
+ 
+  when: manual
