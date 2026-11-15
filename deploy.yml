@@ -22,12 +22,10 @@
           metadata:
             name: "{{ namespace }}"
 
-
-
-
     - name: Create course Deployment
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
+        validate_certs: no
         state: present
         namespace: "{{ namespace }}"
         definition:
@@ -55,6 +53,7 @@
     - name: Create enrollment Deployment
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
+        validate_certs: no
         state: present
         namespace: "{{ namespace }}"
         definition:
@@ -82,6 +81,7 @@
     - name: Create student Deployment
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
+        validate_certs: no
         state: present
         namespace: "{{ namespace }}"
         definition:
@@ -106,10 +106,10 @@
                     ports:
                       - containerPort: 8083
 
-
     - name: Create frontend Deployment
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
+        validate_certs: no
         state: present
         namespace: "{{ namespace }}"
         definition:
@@ -137,6 +137,7 @@
     - name: Create course ClusterIP Service
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
+        validate_certs: no
         state: present
         namespace: "{{ namespace }}"
         definition:
@@ -157,6 +158,7 @@
     - name: Create enrollment ClusterIP Service
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
+        validate_certs: no
         state: present
         namespace: "{{ namespace }}"
         definition:
@@ -177,6 +179,7 @@
     - name: Create student ClusterIP Service
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
+        validate_certs: no
         state: present
         namespace: "{{ namespace }}"
         definition:
@@ -197,6 +200,7 @@
     - name: Create frontend ClusterIP Service
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
+        validate_certs: no
         state: present
         namespace: "{{ namespace }}"
         definition:
@@ -217,6 +221,7 @@
     - name: Create Ingress routes
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
+        validate_certs: no
         state: present
         namespace: "{{ namespace }}"
         definition:
