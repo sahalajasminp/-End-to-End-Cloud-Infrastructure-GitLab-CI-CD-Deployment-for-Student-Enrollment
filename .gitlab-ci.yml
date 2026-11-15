@@ -121,6 +121,4 @@ deploy_student_app:
     name: production
  
   when: manual
-  tags:
-    - aug
-    - Docker
+  
