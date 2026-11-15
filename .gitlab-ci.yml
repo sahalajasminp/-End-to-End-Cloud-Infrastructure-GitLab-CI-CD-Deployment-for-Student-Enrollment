@@ -39,7 +39,6 @@ build_frontend:
   stage: build
   image: node:22-alpine
   script:
-    - mkdir frontend
     - cd frontend
     - npm ci
     - npm run build
