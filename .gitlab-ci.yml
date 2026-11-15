@@ -1,34 +1,30 @@
 stages:
-    - build
-    - package
-    - docker_push
-    - deploy
-
+  - build
+  - package
+  - docker_push
+  - deploy
 
 variables:
   DOCKER_HOST: tcp://docker:2375
   DOCKER_TLS_CERTDIR: ""
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
 
-
 cache:
   paths:
     - .m2/repository/
-  
 
 build_services:
   stage: build
   image: maven:3.9-eclipse-temurin-21
   parallel:
-     matrix:
-         - SERVICE: 
-           - course-service
-           - enrollment-service
-           - student-service
+    matrix:
+      - SERVICE:
+          - course-service
+          - enrollment-service
+          - student-service
   script:
-     - echo "building $SERVICE"
-     - mvn -B -f "$SERVICE/pom.xml" install
-     
+    - echo "building $SERVICE"
+    - mvn -B -f "$SERVICE/pom.xml" install
   artifacts:
     paths:
       - $SERVICE/target/*.jar
@@ -41,7 +37,6 @@ build_frontend:
     - cd frontend
     - npm ci
     - npm run build
-
 
 docker_package:
   stage: package
@@ -56,10 +51,11 @@ docker_package:
           - enrollment-service
           - student-service
           - frontend
+          - ai-service
   script:
-   - echo "bilding docker images for $SERVICE"
-   - docker build -t "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"  "$SERVICE"
-   - docker save -o "$SERVICE.tar" "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"
+    - echo "building docker images for $SERVICE"
+    - docker build -t "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA" "$SERVICE"
+    - docker save -o "$SERVICE.tar" "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"
   artifacts:
     paths:
       - "$SERVICE.tar"
@@ -76,9 +72,9 @@ docker_push:
       - SERVICE:
           - course-service
           - enrollment-service
-          - student-service 
+          - student-service
           - frontend
-
+          - ai-service
   needs:
     - job: docker_package
       artifacts: true
@@ -92,30 +88,22 @@ docker_push:
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
 
-.add_private_key: &add_ssh_key
-  - mkdir -p ~/.ssh
-  - cat $SSH_PRIVATE_KEY > ~/.ssh/id_rsa
-  - chmod 400 ~/.ssh/id_rsa
-
-.install_ansible: &install_ansible
-  - apk update
-  - apk add python3
-  - apk add ansible
-
-
-
-
 deploy_student_app:
   stage: deploy
+  tags:
+    - aug
+    - Docker
   image: python:3.12-slim
+  dependencies: []
   before_script:
     - apt-get update
     - apt-get install -y --no-install-recommends python3-pip
-    - pip install ansible kubernetes
+    - python3.13 -m pip install --break-system-packages kubernetes
+    - pip install ansible
     - ansible-galaxy collection install -r requirements.yml
   script:
     - ansible-playbook -i inventory.ini deploy.yml
   environment:
     name: production
- 
   when: manual
+
