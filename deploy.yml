@@ -7,7 +7,7 @@
     namespace: student-app
     kubeconfig_path: "{{ lookup('env', 'KUBECONFIG') }}"
     domain: student-enrollment.site
-    registry: registry.gitlab.com/techmindz-group1251136/student-enrollment
+    registry: ://gitlab.com
     image_tag: latest
 
   tasks:
@@ -22,61 +22,23 @@
           metadata:
             name: "{{ namespace }}"
 
-    - name: Create course Deployment
+    - name: Create PersistentVolumeClaim for H2 databases
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
         validate_certs: no
         state: present
         namespace: "{{ namespace }}"
         definition:
-          apiVersion: apps/v1
-          kind: Deployment
+          apiVersion: v1
+          kind: PersistentVolumeClaim
           metadata:
-            name: course-service
+            name: app-data-pvc
           spec:
-            replicas: 1
-            selector:
-              matchLabels:
-                app: course-service
-            template:
-              metadata:
-                labels:
-                  app: course-service
-              spec:
-                containers:
-                  - name: course-service
-                    image: "{{ registry }}/course-service:{{ image_tag }}"
-                    imagePullPolicy: Always
-                    ports:
-                      - containerPort: 8081
-
-    - name: Create enrollment Deployment
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
-        namespace: "{{ namespace }}"
-        definition:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
-            name: enrollment-service
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
-                app: enrollment-service
-            template:
-              metadata:
-                labels:
-                  app: enrollment-service
-              spec:
-                containers:
-                  - name: enrollment-service
-                    image: "{{ registry }}/enrollment-service:{{ image_tag }}"
-                    imagePullPolicy: Always
-                    ports:
-                      - containerPort: 8082
+            accessModes:
+              - ReadWriteOnce
+            resources:
+              requests:
+                storage: 1Gi
 
     - name: Create student Deployment
       kubernetes.core.k8s:
@@ -104,7 +66,97 @@
                     image: "{{ registry }}/student-service:{{ image_tag }}"
                     imagePullPolicy: Always
                     ports:
+                      - containerPort: 8081
+                    env:
+                      - name: SPRING_DATASOURCE_URL
+                        value: "jdbc:h2:file:/data/studentdb;AUTO_SERVER=TRUE"
+                    volumeMounts:
+                      - name: data-storage
+                        mountPath: /data
+                volumes:
+                  - name: data-storage
+                    persistentVolumeClaim:
+                      claimName: app-data-pvc
+
+    - name: Create course Deployment
+      kubernetes.core.k8s:
+        kubeconfig: "{{ kubeconfig_path }}"
+        validate_certs: no
+        state: present
+        namespace: "{{ namespace }}"
+        definition:
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: course-service
+          spec:
+            replicas: 1
+            selector:
+              matchLabels:
+                app: course-service
+            template:
+              metadata:
+                labels:
+                  app: course-service
+              spec:
+                containers:
+                  - name: course-service
+                    image: "{{ registry }}/course-service:{{ image_tag }}"
+                    imagePullPolicy: Always
+                    ports:
+                      - containerPort: 8082
+                    env:
+                      - name: SPRING_DATASOURCE_URL
+                        value: "jdbc:h2:file:/data/coursedb;AUTO_SERVER=TRUE"
+                    volumeMounts:
+                      - name: data-storage
+                        mountPath: /data
+                volumes:
+                  - name: data-storage
+                    persistentVolumeClaim:
+                      claimName: app-data-pvc
+
+    - name: Create enrollment Deployment
+      kubernetes.core.k8s:
+        kubeconfig: "{{ kubeconfig_path }}"
+        validate_certs: no
+        state: present
+        namespace: "{{ namespace }}"
+        definition:
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: enrollment-service
+          spec:
+            replicas: 1
+            selector:
+              matchLabels:
+                app: enrollment-service
+            template:
+              metadata:
+                labels:
+                  app: enrollment-service
+              spec:
+                containers:
+                  - name: enrollment-service
+                    image: "{{ registry }}/enrollment-service:{{ image_tag }}"
+                    imagePullPolicy: Always
+                    ports:
                       - containerPort: 8083
+                    env:
+                      - name: SPRING_DATASOURCE_URL
+                        value: "jdbc:h2:file:/data/enrollmentdb;AUTO_SERVER=TRUE"
+                      - name: SERVICES_STUDENT_URL
+                        value: "http://student-service:8081"
+                      - name: SERVICES_COURSE_URL
+                        value: "http://course-service:8082"
+                    volumeMounts:
+                      - name: data-storage
+                        mountPath: /data
+                volumes:
+                  - name: data-storage
+                    persistentVolumeClaim:
+                      claimName: app-data-pvc
 
     - name: Create frontend Deployment
       kubernetes.core.k8s:
@@ -134,6 +186,27 @@
                     ports:
                       - containerPort: 80
 
+    - name: Create student ClusterIP Service
+      kubernetes.core.k8s:
+        kubeconfig: "{{ kubeconfig_path }}"
+        validate_certs: no
+        state: present
+        namespace: "{{ namespace }}"
+        definition:
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: student-service
+          spec:
+            type: ClusterIP
+            selector:
+              app: student-service
+            ports:
+              - name: http
+                port: 8081
+                targetPort: 8081
+                protocol: TCP
+
     - name: Create course ClusterIP Service
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
@@ -151,8 +224,8 @@
               app: course-service
             ports:
               - name: http
-                port: 8081
-                targetPort: 8081
+                port: 8082
+                targetPort: 8082
                 protocol: TCP
 
     - name: Create enrollment ClusterIP Service
@@ -170,27 +243,6 @@
             type: ClusterIP
             selector:
               app: enrollment-service
-            ports:
-              - name: http
-                port: 8082
-                targetPort: 8082
-                protocol: TCP
-
-    - name: Create student ClusterIP Service
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
-        namespace: "{{ namespace }}"
-        definition:
-          apiVersion: v1
-          kind: Service
-          metadata:
-            name: student-service
-          spec:
-            type: ClusterIP
-            selector:
-              app: student-service
             ports:
               - name: http
                 port: 8083
@@ -235,25 +287,25 @@
               - host: "{{ domain }}"
                 http:
                   paths:
+                    - path: /api/students
+                      pathType: Prefix
+                      backend:
+                        service:
+                          name: student-service
+                          port:
+                            number: 8081
                     - path: /api/courses
                       pathType: Prefix
                       backend:
                         service:
                           name: course-service
                           port:
-                            number: 8081
+                            number: 8082
                     - path: /api/enrollments
                       pathType: Prefix
                       backend:
                         service:
                           name: enrollment-service
-                          port:
-                            number: 8082
-                    - path: /api/students
-                      pathType: Prefix
-                      backend:
-                        service:
-                          name: student-service
                           port:
                             number: 8083
                     - path: /
