@@ -24,6 +24,7 @@ variable "vpc_id" {
 variable "subnet_ids" {
   description = "List of at least two subnet IDs across different AZs"
   type        = list(string)
+
 }
 
 variable "eks_role_arn" {
@@ -34,4 +35,10 @@ variable "eks_role_arn" {
 variable "node_role_arn" {
   description = "IAM Role ARN for the EKS worker nodes"
   type        = string
+}
+
+
+variable "region" {
+  type = string
+  default = "ap-south-1"
 }
