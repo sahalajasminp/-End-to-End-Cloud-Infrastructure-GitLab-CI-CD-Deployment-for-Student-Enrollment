@@ -43,7 +43,11 @@ resource "aws_security_group" "web_sg" {
 
 resource "aws_key_pair" "deployer" {
   key_name   = "ubuntu-ssh-key"
-  public_key = ""
+  public_key = "b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+QyNTUxOQAAACCHBJ8MmwEGUNHeVHQQ/RKVtvls2G55KrEIzIsZAlH3EAAAAJjPPQefzz0H
+nwAAAAtzc2gtZWQyNTUxOQAAACCHBJ8MmwEGUNHeVHQQ/RKVtvls2G55KrEIzIsZAlH3EA
+AAAEBQGooIDM0s0BXc0IQd3O5oejrBYqQTM0uWuZjhSGBhnocEnwybAQZQ0d5UdBD9EpW2
++WzYbnkqsQjMixkCUfcQAAAADnJvb3RAazhzbWFzdGVyAQIDBAUGBw=="
 }
 
 resource "aws_instance" "app_vm" {
@@ -52,14 +56,11 @@ resource "aws_instance" "app_vm" {
   subnet_id              = var.subnet_ids[0]
   vpc_security_group_ids = [aws_security_group.web_sg.id]
 
-  tags = {b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
-QyNTUxOQAAACCHBJ8MmwEGUNHeVHQQ/RKVtvls2G55KrEIzIsZAlH3EAAAAJjPPQefzz0H
-nwAAAAtzc2gtZWQyNTUxOQAAACCHBJ8MmwEGUNHeVHQQ/RKVtvls2G55KrEIzIsZAlH3EA
-AAAEBQGooIDM0s0BXc0IQd3O5oejrBYqQTM0uWuZjhSGBhnocEnwybAQZQ0d5UdBD9EpW2
-+WzYbnkqsQjMixkCUfcQAAAADnJvb3RAazhzbWFzdGVyAQIDBAUGBw==
+  tags = {
     Name = "${var.project_name}-ec2"
   }
 }
+
 
 resource "aws_eks_cluster" "eks" {
   name     = "${var.project_name}-eks"
