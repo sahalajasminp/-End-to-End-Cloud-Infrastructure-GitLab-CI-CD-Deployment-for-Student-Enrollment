@@ -116,8 +116,9 @@ deploy_student_app:
     - pip install --no-cache-dir kubernetes ansible
     - ansible-galaxy collection install -r requirements.yml
   script:
-    - ansible-playbook -i inventory.ini deploy.yml -e "ansible_python_interpreter=$(which python3)"
+    - ansible-playbook -i inventory.ini deploy.yml -e "ansible_python_interpreter=/usr/local/bin/python3"
   environment:
     name: production
   when: manual
+
 
