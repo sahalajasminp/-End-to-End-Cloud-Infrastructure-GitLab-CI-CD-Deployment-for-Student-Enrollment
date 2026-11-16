@@ -22,12 +22,14 @@ build_services:
           - course-service
           - enrollment-service
           - student-service
-  script:
+    script:
     - echo "building $SERVICE"
-      mvn -B -U -f "$SERVICE/pom.xml" install
-      -Dmaven.artifact.threads=2
-      -Daether.connector.http.retryHandler.count=5
-      -Daether.connector.http.connectionMaxTtl=300
+    - mvn -B -U -f "$SERVICE/pom.xml" install -Dmaven.artifact.threads=2 -Daether.connector.http.retryHandler.count=5 -Daether.connector.http.connectionMaxTtl=300
+  artifacts:
+    paths:
+      - $SERVICE/target/*.jar
+    expire_in: 1 week
+
   artifacts:
     paths:
       - $SERVICE/target/*.jar
