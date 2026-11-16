@@ -1,14 +1,17 @@
 ---
+---
 - name: Deploy student application to Kubernetes
   hosts: kubernetes
   gather_facts: false
 
   vars:
+    ansible_python_interpreter: /usr/local/bin/python3
     namespace: student-app
     kubeconfig_path: "{{ lookup('env', 'KUBECONFIG') }}"
     domain: student-enrollment.site
-    registry: registry.gitlab.com/techmindz-group1251136/student-enrollment
+    registry: ://gitlab.com
     image_tag: latest
+
 
   tasks:
     - name: Create application namespace
