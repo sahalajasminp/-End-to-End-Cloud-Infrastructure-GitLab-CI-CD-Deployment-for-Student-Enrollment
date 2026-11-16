@@ -5,13 +5,12 @@
   gather_facts: false
 
   vars:
-    ansible_python_interpreter: "{{ ansible_playbook_python }}"
-    namespace: student-app
-    kubeconfig_path: "{{ lookup('env', 'KUBECONFIG') }}"
-    domain: student-enrollment.site
-    registry: ://gitlab.com
-    image_tag: latest
-
+  ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  app_namespace: student-app
+  kubeconfig_path: "{{ lookup('env', 'KUBECONFIG') }}"
+  domain: student-enrollment.site
+  registry: "{{ lookup('env', 'CI_REGISTRY_IMAGE') }}"
+  image_tag: latest
 
   tasks:
     - name: Create application namespace
