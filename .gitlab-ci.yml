@@ -13,16 +13,13 @@ variables:
   RESTORE_CACHE_ATTEMPTS: "3"
 
 
-cache:
-  key: "$CI_COMMIT_REF_SLUG"
-  paths:
-    - .m2/repository/
-    - frontend/node_modules/
-  when: always
-
 build_services:
   stage: build
   image: maven:3.9-eclipse-temurin-21
+  cache:
+    key: "maven-$CI_COMMIT_REF_SLUG"
+    paths:
+      - .m2/repository/
   parallel:
     matrix:
       - SERVICE:
@@ -31,47 +28,85 @@ build_services:
           - student-service
   script:
     - echo "building $SERVICE"
-    - mvn -B -U -f "$SERVICE/pom.xml" install -DskipTests -Dmaven.artifact.threads=2 -Daether.connector.http.retryHandler.count=5 -Daether.connector.http.connectionMaxTtl=300
+    - mvn -B -f "$SERVICE/pom.xml" package -DskipTests -Dmaven.artifact.threads=2 -Daether.connector.http.retryHandler.count=5 -Daether.connector.http.connectionMaxTtl=300
   artifacts:
     paths:
       - $SERVICE/target/*.jar
-    expire_in: 1 day
+    expire_in: 1 hour
 
 build_frontend:
   stage: build
   image: node:22-alpine
+  cache:
+    key: "npm-$CI_COMMIT_REF_SLUG"
+    paths:
+      - frontend/node_modules/
   script:
     - cd frontend
     - npm ci --prefer-offline
     - npm run build
+  artifacts:
+    paths:
+      - frontend/dist/ 
+    expire_in: 1 hour
 
-docker_build_and_push:
+docker_build_java_services:
   stage: package
   image: docker:27-cli
   services:
-    - name: docker:27-dind
-      alias: docker
+    - docker:27-dind
   parallel:
     matrix:
       - SERVICE:
           - course-service
           - enrollment-service
           - student-service
-          - frontend
-          - ai-service
+  needs:
+    - job: build_services
+      parallel:
+        matrix:
+          - SERVICE: $SERVICE
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   script:
     - IMAGE="$CI_REGISTRY_IMAGE/$SERVICE"
-    - echo "Building and pushing $IMAGE"
     - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" "$SERVICE"
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:latest"
+
+docker_build_frontend:
+  stage: package
+  image: docker:27-cli
+  services:
+    - docker:27-dind
+  needs:
+    - job: build_frontend
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
+    - IMAGE="$CI_REGISTRY_IMAGE/frontend"
+    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" frontend
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:latest"
+
+docker_build_ai_service:
+  stage: package
+  image: docker:27-cli
+  services:
+    - docker:27-dind
+  needs: []
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
+    - IMAGE="$CI_REGISTRY_IMAGE/ai-service"
+    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" ai-service
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
 
 deploy_student_app:
   stage: deploy
   image: python:3.12-slim
-  dependencies: []
+  needs: []
   before_script:
     - apt-get update && apt-get install -y --no-install-recommends python3-pip
     - pip install --break-system-packages kubernetes ansible
