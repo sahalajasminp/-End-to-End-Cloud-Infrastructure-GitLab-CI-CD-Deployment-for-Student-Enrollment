@@ -109,14 +109,16 @@ docker_build_ai_service:
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
 
+.install_ansible: &install_ansible
+  - apk update
+  - apk add python3
+  - apk add ansible
     
 deploy_student_app:
   stage: deploy
-  before_script:
-  - /usr/bin/python3.13 -m pip install kubernetes ansible
-  - ansible-galaxy collection install -r requirements.yml
+  before_script: *install_ansible
   script:
-  - ansible-playbook -i inventory.ini deploy.yml -e "ansible_python_interpreter=/usr/bin/python3.13"
+    - .venv/bin/ansible-playbook -i inventory.ini deploy.yml -e "ansible_python_interpreter=$CI_PROJECT_DIR/.venv/bin/python"
   environment:
     name: production
   when: manual
