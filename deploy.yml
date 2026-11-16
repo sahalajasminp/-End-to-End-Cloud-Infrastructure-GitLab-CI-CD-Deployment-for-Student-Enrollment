@@ -8,7 +8,7 @@
     namespace: student-app
     kubeconfig_path: "{{ lookup('env', 'KUBECONFIG') }}"
     domain: student-enrollment.site
-    registry: ://gitlab.com
+    registry: "{{ lookup('env', 'CI_REGISTRY_IMAGE') }}"
     image_tag: latest
   tasks:
     - name: Create application namespace
