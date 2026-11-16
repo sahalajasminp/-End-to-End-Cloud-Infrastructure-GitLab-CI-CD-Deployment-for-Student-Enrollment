@@ -7,14 +7,12 @@ variables:
   DOCKER_HOST: tcp://docker:2375
   DOCKER_TLS_CERTDIR: ""
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
-  # Download only the latest commit instead of 20 commits
   GIT_DEPTH: "1"
-  # Automatically retry if your internet drops
   GET_SOURCES_ATTEMPTS: "3"
   ARTIFACT_DOWNLOAD_ATTEMPTS: "3"
   RESTORE_CACHE_ATTEMPTS: "3"
 
-# Save downloaded Maven & npm packages even if a job fails
+
 cache:
   key: "$CI_COMMIT_REF_SLUG"
   paths:
@@ -47,7 +45,6 @@ build_frontend:
     - npm ci --prefer-offline
     - npm run build
 
-# Merged package + push into ONE stage (eliminates slow .tar uploads)
 docker_build_and_push:
   stage: package
   image: docker:27-cli
@@ -73,9 +70,6 @@ docker_build_and_push:
 
 deploy_student_app:
   stage: deploy
-  tags:
-    - aug
-    - Docker
   image: python:3.12-slim
   dependencies: []
   before_script:
