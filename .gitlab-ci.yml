@@ -103,17 +103,7 @@ docker_build_ai_service:
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   script:
-deploy_student_app:
-  stage: deploy
-  image: python:3.12-slim
-  before_script:
-    - pip install kubernetes ansible
-    - ansible-galaxy collection install -r requirements.yml
-  script:
-    - ansible-playbook -i inventory.ini deploy.yml -e "ansible_python_interpreter=/usr/local/bin/python3"
-  environment:
-    name: production
-  when: manual
+
     - IMAGE="$CI_REGISTRY_IMAGE/ai-service"
     - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" ai-service
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
