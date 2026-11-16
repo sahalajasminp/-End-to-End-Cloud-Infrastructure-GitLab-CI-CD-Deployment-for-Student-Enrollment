@@ -44,7 +44,7 @@ resource "tls_private_key" "ssh_key" {
 
 resource "aws_key_pair" "ec2_key" {
   key_name   = "student-enrollment-key"
-  public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIcEnwybAQZQ0d5UdBD9EpW2+WzYbnkqsQjMixkCUfcQ root@k8smaster"
+  public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIcEnwybAQZQ0d5UdBD9EpW2+WzYbnkqsQjMixkCUfcQ"
 }
 
 resource "local_file" "private_key_pem" {
