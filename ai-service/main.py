@@ -52,11 +52,9 @@ def ask_ai(req: AskRequest):
         except Exception:
             continue
 
-    # Graceful offline/high-demand fallback using live microservice records
     return {
         "answer": (
             f"Live CampusFlow Summary: We currently have {len(students)} registered students, "
-            f"{len(courses)} available courses, and {len(enrollments)} enrollment records. "
-            "(External Gemini API is experiencing temporary high demand.)"
+            f"{len(courses)} available courses, and {len(enrollments)} enrollment records."
         )
     }
