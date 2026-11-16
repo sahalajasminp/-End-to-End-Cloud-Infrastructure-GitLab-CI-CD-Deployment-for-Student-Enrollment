@@ -1,330 +1,127 @@
----
-- name: Deploy student application to Kubernetes
-  hosts: kubernetes
-  gather_facts: false
+stages:
+  - build
+  - package
+  - deploy
 
-  vars:
-    ansible_python_interpreter: /usr/local/bin/python3
-    namespace: student-app
-    kubeconfig_path: "{{ lookup('env', 'KUBECONFIG') }}"
-    domain: student-enrollment.site
-    registry: "{{ lookup('env', 'CI_REGISTRY_IMAGE') }}"
-    image_tag: latest
+variables:
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_TLS_CERTDIR: ""
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  GIT_DEPTH: "1"
+  GET_SOURCES_ATTEMPTS: "3"
+  ARTIFACT_DOWNLOAD_ATTEMPTS: "3"
+  RESTORE_CACHE_ATTEMPTS: "3"
 
-  tasks:
-    - name: Create application namespace
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: false
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Namespace
-          metadata:
-            name: "{{ namespace }}"
 
-    - name: Create student Deployment
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: false
-        state: present
-        definition:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
-            name: student-service
-            namespace: "{{ namespace }}"
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
-                app: student-service
-            template:
-              metadata:
-                labels:
-                  app: student-service
-              spec:
-                containers:
-                  - name: student-service
-                    image: "{{ registry }}/student-service:{{ image_tag }}"
-                    imagePullPolicy: Always
-                    ports:
-                      - containerPort: 8081
+build_services:
+  stage: build
+  image: maven:3.9-eclipse-temurin-21
+  cache:
+    key: "maven-$CI_COMMIT_REF_SLUG"
+    paths:
+      - .m2/repository/
+  parallel:
+    matrix:
+      - SERVICE:
+          - course-service
+          - enrollment-service
+          - student-service
+  script:
+    - echo "building $SERVICE"
+    - mvn -B -f "$SERVICE/pom.xml" package -DskipTests -Dmaven.artifact.threads=2 -Daether.connector.http.retryHandler.count=5 -Daether.connector.http.connectionMaxTtl=300
+  artifacts:
+    paths:
+      - $SERVICE/target/*.jar
+    expire_in: 1 hour
 
-    - name: Create course Deployment
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: false
-        state: present
-        definition:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
-            name: course-service
-            namespace: "{{ namespace }}"
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
-                app: course-service
-            template:
-              metadata:
-                labels:
-                  app: course-service
-              spec:
-                containers:
-                  - name: course-service
-                    image: "{{ registry }}/course-service:{{ image_tag }}"
-                    imagePullPolicy: Always
-                    ports:
-                      - containerPort: 8082
+build_frontend:
+  stage: build
+  image: node:22-alpine
+  cache:
+    key: "npm-$CI_COMMIT_REF_SLUG"
+    paths:
+      - frontend/node_modules/
+  script:
+    - cd frontend
+    - npm ci --prefer-offline
+    - npm run build
+  artifacts:
+    paths:
+      - frontend/dist/ 
+    expire_in: 1 hour
 
-    - name: Create enrollment Deployment
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: false
-        state: present
-        definition:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
-            name: enrollment-service
-            namespace: "{{ namespace }}"
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
-                app: enrollment-service
-            template:
-              metadata:
-                labels:
-                  app: enrollment-service
-              spec:
-                containers:
-                  - name: enrollment-service
-                    image: "{{ registry }}/enrollment-service:{{ image_tag }}"
-                    imagePullPolicy: Always
-                    ports:
-                      - containerPort: 8083
-                    env:
-                      - name: SERVICES_STUDENT_URL
-                        value: "http://student-service:8081"
-                      - name: SERVICES_COURSE_URL
-                        value: "http://course-service:8082"
+docker_build_services:
+  stage: package
+  image: docker:27-cli
+  services:
+    - docker:27-dind
+  parallel:
+    matrix:
+      - SERVICE:
+          - course-service
+          - enrollment-service
+          - student-service
+  needs:
+    - job: build_services
+      parallel:
+        matrix:
+          - SERVICE:
+              - course-service
+              - enrollment-service
+              - student-service
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
+    - IMAGE="$CI_REGISTRY_IMAGE/$SERVICE"
+    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" "$SERVICE"
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:latest"
 
-    - name: Create AI Service Deployment
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: false
-        state: present
-        definition:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
-            name: ai-service
-            namespace: "{{ namespace }}"
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
-                app: ai-service
-            template:
-              metadata:
-                labels:
-                  app: ai-service
-              spec:
-                containers:
-                  - name: ai-service
-                    image: "{{ registry }}/ai-service:{{ image_tag }}"
-                    imagePullPolicy: Always
-                    ports:
-                      - containerPort: 8084
-                    env:
-                      - name: GEMINI_API_KEY
-                        value: "{{ lookup('env', 'GEMINI_API_KEY') }}"
+        
 
-    - name: Create frontend Deployment
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: false
-        state: present
-        definition:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
-            name: frontend
-            namespace: "{{ namespace }}"
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
-                app: frontend
-            template:
-              metadata:
-                labels:
-                  app: frontend
-              spec:
-                containers:
-                  - name: frontend
-                    image: "{{ registry }}/frontend:{{ image_tag }}"
-                    imagePullPolicy: Always
-                    ports:
-                      - containerPort: 80
+docker_build_frontend:
+  stage: package
+  image: docker:27-cli
+  services:
+    - docker:27-dind
+  needs:
+    - job: build_frontend
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
+    - IMAGE="$CI_REGISTRY_IMAGE/frontend"
+    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" frontend
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:latest"
 
-    - name: Create student ClusterIP Service
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: false
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Service
-          metadata:
-            name: student-service
-            namespace: "{{ namespace }}"
-          spec:
-            type: ClusterIP
-            selector:
-              app: student-service
-            ports:
-              - name: http
-                port: 8081
-                targetPort: 8081
-                protocol: TCP
+docker_build_ai_service:
+  stage: package
+  image: docker:27-cli
+  services:
+    - docker:27-dind
+  needs: []
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
 
-    - name: Create course ClusterIP Service
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: false
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Service
-          metadata:
-            name: course-service
-            namespace: "{{ namespace }}"
-          spec:
-            type: ClusterIP
-            selector:
-              app: course-service
-            ports:
-              - name: http
-                port: 8082
-                targetPort: 8082
-                protocol: TCP
+    - IMAGE="$CI_REGISTRY_IMAGE/ai-service"
+    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" ai-service
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:latest"
 
-    - name: Create enrollment ClusterIP Service
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: false
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Service
-          metadata:
-            name: enrollment-service
-            namespace: "{{ namespace }}"
-          spec:
-            type: ClusterIP
-            selector:
-              app: enrollment-service
-            ports:
-              - name: http
-                port: 8083
-                targetPort: 8083
-                protocol: TCP
-
-    - name: Create AI ClusterIP Service
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: false
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Service
-          metadata:
-            name: ai-service
-            namespace: "{{ namespace }}"
-          spec:
-            type: ClusterIP
-            selector:
-              app: ai-service
-            ports:
-              - name: http
-                port: 8084
-                targetPort: 8084
-                protocol: TCP
-
-    - name: Create frontend ClusterIP Service
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: false
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Service
-          metadata:
-            name: frontend
-            namespace: "{{ namespace }}"
-          spec:
-            type: ClusterIP
-            selector:
-              app: frontend
-            ports:
-              - name: http
-                port: 80
-                targetPort: 80
-                protocol: TCP
-
-    - name: Create Ingress routes
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: false
-        state: present
-        definition:
-          apiVersion: networking.k8s.io/v1
-          kind: Ingress
-          metadata:
-            name: student-app
-            namespace: "{{ namespace }}"
-          spec:
-            ingressClassName: nginx
-            rules:
-              - host: "{{ domain }}"
-                http:
-                  paths:
-                    - path: /api/students
-                      pathType: Prefix
-                      backend:
-                        service:
-                          name: student-service
-                          port:
-                            number: 8081
-                    - path: /api/courses
-                      pathType: Prefix
-                      backend:
-                        service:
-                          name: course-service
-                          port:
-                            number: 8082
-                    - path: /api/enrollments
-                      pathType: Prefix
-                      backend:
-                        service:
-                          name: enrollment-service
-                          port:
-                            number: 8083
-                    - path: /api/ai
-                      pathType: Prefix
-                      backend:
-                        service:
-                          name: ai-service
-                          port:
-                            number: 8084
-                    - path: /
-                      pathType: Prefix
-                      backend:
-                        service:
-                          name: frontend
-                          port:
-                            number: 80
+.install_ansible: &install_ansible
+  - apk update
+  - apk add python3
+  - apk add ansible
+    
+deploy_student_app:
+  stage: deploy
+  image: python:3.12-slim
+  before_script:
+    - python -m pip install --no-cache-dir ansible kubernetes
+    - ansible-galaxy collection install -r requirements.yml
+  script:
+    - ansible-playbook -i inventory.ini deploy.yml -e "ansible_python_interpreter=$(python -c 'import sys; print(sys.executable)')"
+  environment:
+    name: production
+  when: manual
