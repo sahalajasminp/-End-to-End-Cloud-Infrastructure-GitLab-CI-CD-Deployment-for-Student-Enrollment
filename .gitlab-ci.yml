@@ -13,14 +13,16 @@ variables:
   ARTIFACT_DOWNLOAD_ATTEMPTS: "3"
   RESTORE_CACHE_ATTEMPTS: "3"
 
+default:
+  tags:
+    - aug
+    - Docker
+
 cache:
   paths:
     - .m2/repository/
 
-  default:
-    tags:
-      - aug
-      - Docker
+ 
 
 build_services:
   stage: build
