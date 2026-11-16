@@ -113,11 +113,10 @@ docker_build_ai_service:
 deploy_student_app:
   stage: deploy
   before_script:
-    - python3 -m venv .venv
-    - .venv/bin/python -m pip install kubernetes ansible
-    - .venv/bin/ansible-galaxy collection install -r requirements.yml
-  script:
-    - .venv/bin/ansible-playbook -i inventory.ini deploy.yml -e "ansible_python_interpreter=$CI_PROJECT_DIR/.venv/bin/python"
+  - /usr/bin/python3.13 -m pip install kubernetes ansible
+  - ansible-galaxy collection install -r requirements.yml
+script:
+  - ansible-playbook -i inventory.ini deploy.yml -e "ansible_python_interpreter=/usr/bin/python3.13"
   environment:
     name: production
   when: manual
