@@ -1,7 +1,10 @@
 stages:
   - build
   - package
+  - terraform-int
+  - terraform-plan
   - deploy
+  - terraform-delete
 
 variables:
   DOCKER_HOST: tcp://docker:2375
@@ -11,6 +14,21 @@ variables:
   GET_SOURCES_ATTEMPTS: "3"
   ARTIFACT_DOWNLOAD_ATTEMPTS: "3"
   RESTORE_CACHE_ATTEMPTS: "3"
+
+.add_private_key: 
+  - mkdir -p ~/.ssh
+  - cat "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+  - chmod 400 ~/.ssh/id_rsa
+
+.install_ansible: 
+  - apk update
+  - apk add --no-cache python3 py3-pip ansible openssh-client
+  - pip3 install --break-system-packages kubernetes
+  - ansible-galaxy collection install kubernetes.core
+
+.tf_image: &tf_image
+  name: hashicorp/terraform:latest
+  entrypoint: [""]
 
 
 build_services:
@@ -109,10 +127,42 @@ docker_build_ai_service:
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
 
-.install_ansible: &install_ansible
-  - apk update
-  - apk add python3
-  - apk add ansible
+terraform_init:
+  stage: tf_init
+  image: *tf_image
+  script:
+    -  terraform init
+  artifacts:
+    paths:
+      - terraform/.terraform
+      - terraform/.terraform.lock.hcl
+
+terraform_plan:
+  stage: tf_plan
+  image: *tf_image
+  script:
+    - *add_ssh_key
+    -  terraform plan -out=tfplan
+  artifacts:
+    paths:
+      - terraform/.terraform
+      - terraform/.terraform.lock.hcl
+      - terraform/tfplan
+
+terraform_apply:
+  stage: deploy
+  image: *tf_image
+  script:
+    - *add_ssh_key
+    - *install_ansible
+    -  terraform apply -auto-approve tfplan
+  artifacts:
+    paths:
+      - terraform/.terraform
+      - terraform/.terraform.lock.hcl
+      - terraform/terraform.tfstate
+  
+
     
 deploy_student_app:
   stage: deploy
@@ -124,4 +174,13 @@ deploy_student_app:
     - ansible-playbook -i inventory.ini deploy.yml -e "ansible_python_interpreter=$(python -c 'import sys; print(sys.executable)')"
   environment:
     name: production
+  when: manual
+
+
+terraform_delete:
+  stage: cleanup
+  image: *tf_image
+  script:
+    - *add_ssh_key
+    - cd terraform && terraform destroy -auto-approve
   when: manual
