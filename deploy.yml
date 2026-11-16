@@ -5,7 +5,7 @@
   gather_facts: false
 
   vars:
-    ansible_python_interpreter: /usr/local/bin/python3
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
     namespace: student-app
     kubeconfig_path: "{{ lookup('env', 'KUBECONFIG') }}"
     domain: student-enrollment.site
