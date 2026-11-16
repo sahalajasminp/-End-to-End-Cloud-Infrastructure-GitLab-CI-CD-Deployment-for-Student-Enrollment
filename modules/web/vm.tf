@@ -1,3 +1,19 @@
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 4.16"
+    }
+  }
+
+  required_version = ">= 1.2.0"
+}
+
+provider "aws" {
+  region  = var.region
+}
+
+
 resource "aws_security_group" "web_sg" {
   name        = "${var.project_name}-sg"
   description = "Allow SSH and HTTP traffic"
@@ -25,13 +41,22 @@ resource "aws_security_group" "web_sg" {
   }
 }
 
+resource "aws_key_pair" "deployer" {
+  key_name   = "ubuntu-ssh-key"
+  public_key = ""
+}
+
 resource "aws_instance" "app_vm" {
   ami                    = data.aws_ami.ubuntu.id
   instance_type          = var.instance_type
   subnet_id              = var.subnet_ids[0]
   vpc_security_group_ids = [aws_security_group.web_sg.id]
 
-  tags = {
+  tags = {b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+QyNTUxOQAAACCHBJ8MmwEGUNHeVHQQ/RKVtvls2G55KrEIzIsZAlH3EAAAAJjPPQefzz0H
+nwAAAAtzc2gtZWQyNTUxOQAAACCHBJ8MmwEGUNHeVHQQ/RKVtvls2G55KrEIzIsZAlH3EA
+AAAEBQGooIDM0s0BXc0IQd3O5oejrBYqQTM0uWuZjhSGBhnocEnwybAQZQ0d5UdBD9EpW2
++WzYbnkqsQjMixkCUfcQAAAADnJvb3RAazhzbWFzdGVyAQIDBAUGBw==
     Name = "${var.project_name}-ec2"
   }
 }
