@@ -1,23 +1,71 @@
-terraform {
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 4.16"
-    }
-  }
+resource "aws_vpc" "main" {
+  cidr_block           = var.vpc_cidr
+  enable_dns_support   = true
+  enable_dns_hostnames = true
 
-  required_version = ">= 1.2.0"
+  tags = {
+    Name = "${var.project_name}-vpc"
+  }
 }
 
-provider "aws" {
-  region  = var.region
+resource "aws_internet_gateway" "igw" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name = "${var.project_name}-igw"
+  }
+}
+
+resource "aws_subnet" "public_1" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = "10.0.1.0/24"
+  availability_zone       = data.aws_availability_zones.available.names[0]
+  map_public_ip_on_launch = true
+
+  tags = {
+    Name = "${var.project_name}-public-subnet-1"
+  }
+}
+
+resource "aws_subnet" "public_2" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = "10.0.2.0/24"
+  availability_zone       = data.aws_availability_zones.available.names[1]
+  map_public_ip_on_launch = true
+
+  tags = {
+    Name = "${var.project_name}-public-subnet-2"
+  }
+}
+
+resource "aws_route_table" "public_rt" {
+  vpc_id = aws_vpc.main.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.igw.id
+  }
+
+  tags = {
+    Name = "${var.project_name}-public-rt"
+  }
+}
+
+resource "aws_route_table_association" "a" {
+  subnet_id      = aws_subnet.public_1.id
+  route_table_id = aws_route_table.public_rt.id
+}
+
+resource "aws_route_table_association" "b" {
+  subnet_id      = aws_subnet.public_2.id
+  route_table_id = aws_route_table.public_rt.id
 }
 
 
 resource "aws_security_group" "web_sg" {
   name        = "${var.project_name}-sg"
-  description = "Allow SSH and HTTP traffic"
-  vpc_id      = var.vpc_id
+  description = "Allow SSH, HTTP, and HTTPS"
+  vpc_id      = aws_vpc.main.id
 
   ingress {
     from_port   = 22
@@ -33,6 +81,13 @@ resource "aws_security_group" "web_sg" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  ingress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -41,41 +96,103 @@ resource "aws_security_group" "web_sg" {
   }
 }
 
-resource "aws_key_pair" "deployer" {
-  key_name   = "ubuntu-ssh-key"
-  public_key = "b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
-QyNTUxOQAAACCHBJ8MmwEGUNHeVHQQ/RKVtvls2G55KrEIzIsZAlH3EAAAAJjPPQefzz0H
-nwAAAAtzc2gtZWQyNTUxOQAAACCHBJ8MmwEGUNHeVHQQ/RKVtvls2G55KrEIzIsZAlH3EA
-AAAEBQGooIDM0s0BXc0IQd3O5oejrBYqQTM0uWuZjhSGBhnocEnwybAQZQ0d5UdBD9EpW2
-+WzYbnkqsQjMixkCUfcQAAAADnJvb3RAazhzbWFzdGVyAQIDBAUGBw=="
-}
+
 
 resource "aws_instance" "app_vm" {
   ami                    = data.aws_ami.ubuntu.id
   instance_type          = var.instance_type
-  subnet_id              = var.subnet_ids[0]
+  subnet_id              = aws_subnet.public_1.id
   vpc_security_group_ids = [aws_security_group.web_sg.id]
+  key_name               = var.key_name
 
   tags = {
     Name = "${var.project_name}-ec2"
   }
+
+  provisioner "remote-exec" {
+    inline = [
+      "sudo apt update",
+      "sudo apt install python3 -y",
+      "echo 'EC2 Ready for Ansible!'"
+    ]
+
+    connection {
+      host        = self.public_ip
+      type        = "ssh"
+      user        = "ubuntu"
+      private_key = file("~/.ssh/id_rsa")
+    }
+  }
+
+  provisioner "local-exec" {
+    command = "ANSIBLE_HOST_KEY_CHECKING=False ansible-playbook -u ubuntu --private-key ~/.ssh/id_rsa -i '${self.public_ip},' deploy.yml"
+  }
 }
 
 
+
+resource "aws_iam_role" "eks_cluster_role" {
+  name = "${var.project_name}-eks-cluster-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action    = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "://amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "eks_cluster_policy" {
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
+  role       = aws_iam_role.eks_cluster_role.name
+}
+
+resource "aws_iam_role" "eks_node_role" {
+  name = "${var.project_name}-eks-node-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action    = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "://amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "eks_worker_node_policy" {
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
+  role       = aws_iam_role.eks_node_role.name
+}
+
+resource "aws_iam_role_policy_attachment" "eks_cni_policy" {
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
+  role       = aws_iam_role.eks_node_role.name
+}
+
+resource "aws_iam_role_policy_attachment" "ec2_container_registry_read" {
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+  role       = aws_iam_role.eks_node_role.name
+}
+
 resource "aws_eks_cluster" "eks" {
   name     = "${var.project_name}-eks"
-  role_arn = var.eks_role_arn
+  role_arn = aws_iam_role.eks_cluster_role.arn
 
   vpc_config {
-    subnet_ids = var.subnet_ids
+    subnet_ids = [aws_subnet.public_1.id, aws_subnet.public_2.id]
   }
+
+  depends_on = [aws_iam_role_policy_attachment.eks_cluster_policy]
 }
 
 resource "aws_eks_node_group" "workers" {
   cluster_name    = aws_eks_cluster.eks.name
-  node_group_name = "${var.project_name}-nodes"
-  node_role_arn   = var.node_role_arn
-  subnet_ids      = var.subnet_ids
+  node_group_name = "${var.project_name}-workers"
+  node_role_arn   = aws_iam_role.eks_node_role.arn
+  subnet_ids      = [aws_subnet.public_1.id, aws_subnet.public_2.id]
   instance_types  = ["t3.medium"]
 
   scaling_config {
@@ -83,21 +200,28 @@ resource "aws_eks_node_group" "workers" {
     max_size     = 3
     min_size     = 1
   }
+
+  depends_on = [
+    aws_iam_role_policy_attachment.eks_worker_node_policy,
+    aws_iam_role_policy_attachment.eks_cni_policy,
+    aws_iam_role_policy_attachment.ec2_container_registry_read
+  ]
 }
+
 
 resource "aws_lb" "app_alb" {
   name               = "${var.project_name}-alb"
   internal           = false
   load_balancer_type = "application"
   security_groups    = [aws_security_group.web_sg.id]
-  subnets            = var.subnet_ids
+  subnets            = [aws_subnet.public_1.id, aws_subnet.public_2.id]
 }
 
 resource "aws_lb_target_group" "app_tg" {
   name     = "${var.project_name}-tg"
   port     = 80
   protocol = "HTTP"
-  vpc_id   = var.vpc_id
+  vpc_id   = aws_vpc.main.id
 }
 
 resource "aws_lb_listener" "http" {
@@ -127,10 +251,15 @@ resource "aws_route53_record" "app_dns" {
   }
 }
 
+
 output "alb_dns_name" {
   value = aws_lb.app_alb.dns_name
 }
 
 output "ec2_public_ip" {
   value = aws_instance.app_vm.public_ip
+}
+
+output "route53_nameservers" {
+  value = aws_route53_zone.primary.name_servers
 }
