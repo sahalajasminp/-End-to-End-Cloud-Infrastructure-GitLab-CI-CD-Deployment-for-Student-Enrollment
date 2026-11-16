@@ -1,5 +1,4 @@
 ---
----
 - name: Deploy student application to Kubernetes
   hosts: kubernetes
   gather_facts: false
@@ -11,8 +10,6 @@
     domain: student-enrollment.site
     registry: ://gitlab.com
     image_tag: latest
-
-
   tasks:
     - name: Create application namespace
       kubernetes.core.k8s:
@@ -24,17 +21,10 @@
           kind: Namespace
           metadata:
             name: "{{ namespace }}"
-
     - name: Create student Deployment
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
         namespace: "{{ namespace }}"
-        definition:
           apiVersion: apps/v1
           kind: Deployment
-          metadata:
             name: student-service
           spec:
             replicas: 1
@@ -52,244 +42,70 @@
                     imagePullPolicy: Always
                     ports:
                       - containerPort: 8081
-
     - name: Create course Deployment
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
-        namespace: "{{ namespace }}"
-        definition:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
             name: course-service
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
                 app: course-service
-            template:
-              metadata:
-                labels:
                   app: course-service
-              spec:
-                containers:
                   - name: course-service
                     image: "{{ registry }}/course-service:{{ image_tag }}"
-                    imagePullPolicy: Always
-                    ports:
                       - containerPort: 8082
-
     - name: Create enrollment Deployment
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
-        namespace: "{{ namespace }}"
-        definition:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
             name: enrollment-service
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
                 app: enrollment-service
-            template:
-              metadata:
-                labels:
                   app: enrollment-service
-              spec:
-                containers:
                   - name: enrollment-service
                     image: "{{ registry }}/enrollment-service:{{ image_tag }}"
-                    imagePullPolicy: Always
-                    ports:
                       - containerPort: 8083
                     env:
                       - name: SERVICES_STUDENT_URL
                         value: "http://student-service:8081"
                       - name: SERVICES_COURSE_URL
                         value: "http://course-service:8082"
-
     - name: Create AI Service Deployment
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
-        namespace: "{{ namespace }}"
-        definition:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
             name: ai-service
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
                 app: ai-service
-            template:
-              metadata:
-                labels:
                   app: ai-service
-              spec:
-                containers:
                   - name: ai-service
                     image: "{{ registry }}/ai-service:{{ image_tag }}"
-                    imagePullPolicy: Always
-                    ports:
                       - containerPort: 8084
-                    env:
                       - name: GEMINI_API_KEY
                         value: "{{ lookup('env', 'GEMINI_API_KEY') }}"
-
     - name: Create frontend Deployment
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
-        namespace: "{{ namespace }}"
-        definition:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
             name: frontend
-          spec:
-            replicas: 1
-            selector:
-              matchLabels:
                 app: frontend
-            template:
-              metadata:
-                labels:
                   app: frontend
-              spec:
-                containers:
                   - name: frontend
                     image: "{{ registry }}/frontend:{{ image_tag }}"
-                    imagePullPolicy: Always
-                    ports:
                       - containerPort: 80
-
     - name: Create student ClusterIP Service
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
-        namespace: "{{ namespace }}"
-        definition:
-          apiVersion: v1
           kind: Service
-          metadata:
-            name: student-service
-          spec:
             type: ClusterIP
-            selector:
               app: student-service
             ports:
               - name: http
                 port: 8081
                 targetPort: 8081
                 protocol: TCP
-
     - name: Create course ClusterIP Service
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
-        namespace: "{{ namespace }}"
-        definition:
-          apiVersion: v1
-          kind: Service
-          metadata:
-            name: course-service
-          spec:
-            type: ClusterIP
-            selector:
               app: course-service
-            ports:
-              - name: http
                 port: 8082
                 targetPort: 8082
-                protocol: TCP
-
     - name: Create enrollment ClusterIP Service
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
-        namespace: "{{ namespace }}"
-        definition:
-          apiVersion: v1
-          kind: Service
-          metadata:
-            name: enrollment-service
-          spec:
-            type: ClusterIP
-            selector:
               app: enrollment-service
-            ports:
-              - name: http
                 port: 8083
                 targetPort: 8083
-                protocol: TCP
-
     - name: Create AI ClusterIP Service
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
-        namespace: "{{ namespace }}"
-        definition:
-          apiVersion: v1
-          kind: Service
-          metadata:
-            name: ai-service
-          spec:
-            type: ClusterIP
-            selector:
               app: ai-service
-            ports:
-              - name: http
                 port: 8084
                 targetPort: 8084
-                protocol: TCP
-
     - name: Create frontend ClusterIP Service
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
-        namespace: "{{ namespace }}"
-        definition:
-          apiVersion: v1
-          kind: Service
-          metadata:
-            name: frontend
-          spec:
-            type: ClusterIP
-            selector:
               app: frontend
-            ports:
-              - name: http
                 port: 80
                 targetPort: 80
-                protocol: TCP
-
     - name: Create Ingress routes
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig_path }}"
-        validate_certs: no
-        state: present
-        namespace: "{{ namespace }}"
-        definition:
           apiVersion: networking.k8s.io/v1
           kind: Ingress
-          metadata:
             name: student-app
-          spec:
             ingressClassName: nginx
             rules:
               - host: "{{ domain }}"
@@ -303,32 +119,14 @@
                           port:
                             number: 8081
                     - path: /api/courses
-                      pathType: Prefix
-                      backend:
-                        service:
                           name: course-service
-                          port:
                             number: 8082
                     - path: /api/enrollments
-                      pathType: Prefix
-                      backend:
-                        service:
                           name: enrollment-service
-                          port:
                             number: 8083
                     - path: /api/ai
-                      pathType: Prefix
-                      backend:
-                        service:
                           name: ai-service
-                          port:
                             number: 8084
                     - path: /
-                      pathType: Prefix
-                      backend:
-                        service:
                           name: frontend
-                          port:
                             number: 80
-
-
