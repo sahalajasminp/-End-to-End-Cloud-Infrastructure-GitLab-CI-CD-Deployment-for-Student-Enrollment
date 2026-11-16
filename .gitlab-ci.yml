@@ -129,10 +129,6 @@ terraform_init:
   needs: []
   script:
     - terraform init
-  artifacts:
-    paths:
-      - .terraform
-      - .terraform.lock.hcl
 
 terraform_plan:
   stage: terraform-plan
