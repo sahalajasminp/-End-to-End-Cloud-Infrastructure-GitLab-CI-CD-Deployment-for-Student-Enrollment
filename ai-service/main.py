@@ -38,12 +38,19 @@ def ask_ai(req: AskRequest):
     Students: {students}
     Courses: {courses}
     Enrollments: {enrollments}
-    
+
     User Question: {req.question}
     """
 
-    response = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=prompt,
-    )
-    return {"answer": response.text}
+    last_error = ""
+    for model_name in ["gemini-3.8-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite"]:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+            )
+            return {"answer": response.text}
+        except Exception as e:
+            last_error = str(e)
+
+    return {"answer": f"AI servers are currently busy. Please try again in a few seconds. (Details: {last_error[:120]})"}
