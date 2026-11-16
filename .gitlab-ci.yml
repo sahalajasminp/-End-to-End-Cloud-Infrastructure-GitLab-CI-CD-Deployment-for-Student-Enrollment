@@ -113,12 +113,13 @@ deploy_student_app:
   stage: deploy
   image: python:3.12-slim
   before_script:
-    - pip install --no-cache-dir kubernetes ansible
+    - pip install kubernetes ansible
     - ansible-galaxy collection install -r requirements.yml
   script:
     - ansible-playbook -i inventory.ini deploy.yml -e "ansible_python_interpreter=/usr/local/bin/python3"
   environment:
     name: production
   when: manual
+
 
 
