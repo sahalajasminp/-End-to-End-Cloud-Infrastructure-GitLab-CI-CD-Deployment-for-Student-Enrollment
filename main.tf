@@ -18,7 +18,6 @@ module "web" {
   project_name  = "student-enrollment"
   domain_name   = "student-enrollment.site"
   instance_type = "t3.micro"
-  key_name      = "your-aws-keypair-name" # Replace with your AWS EC2 Key Pair name
 }
 
 output "alb_dns_name" {
