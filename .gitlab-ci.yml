@@ -1,7 +1,7 @@
 stages:
   - build
   - package
-  - terraform-int
+  - terraform-init
   - terraform-plan
   - deploy
   - terraform-delete
@@ -15,12 +15,12 @@ variables:
   ARTIFACT_DOWNLOAD_ATTEMPTS: "3"
   RESTORE_CACHE_ATTEMPTS: "3"
 
-.add_private_key: 
+.add_private_key: &add_ssh_key
   - mkdir -p ~/.ssh
   - cat "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
   - chmod 400 ~/.ssh/id_rsa
 
-.install_ansible: 
+.install_ansible: &install_ansible
   - apk update
   - apk add --no-cache python3 py3-pip ansible openssh-client
   - pip3 install --break-system-packages kubernetes
@@ -29,7 +29,6 @@ variables:
 .tf_image: &tf_image
   name: hashicorp/terraform:latest
   entrypoint: [""]
-
 
 build_services:
   stage: build
@@ -65,7 +64,7 @@ build_frontend:
     - npm run build
   artifacts:
     paths:
-      - frontend/dist/ 
+      - frontend/dist/
     expire_in: 1 hour
 
 docker_build_services:
@@ -95,8 +94,6 @@ docker_build_services:
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
 
-        
-
 docker_build_frontend:
   stage: package
   image: docker:27-cli
@@ -121,49 +118,54 @@ docker_build_ai_service:
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   script:
-
     - IMAGE="$CI_REGISTRY_IMAGE/ai-service"
     - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" ai-service
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
 
 terraform_init:
-  stage: tf_init
+  stage: terraform-init
   image: *tf_image
+  needs: []
   script:
-    -  terraform init
+    - terraform init
   artifacts:
     paths:
-      - terraform/.terraform
-      - terraform/.terraform.lock.hcl
+      - .terraform
+      - .terraform.lock.hcl
 
 terraform_plan:
-  stage: tf_plan
+  stage: terraform-plan
   image: *tf_image
+  needs:
+    - job: terraform_init
+      artifacts: true
   script:
     - *add_ssh_key
-    -  terraform plan -out=tfplan
+    - terraform plan -out=tfplan
   artifacts:
     paths:
-      - terraform/.terraform
-      - terraform/.terraform.lock.hcl
-      - terraform/tfplan
+      - .terraform
+      - .terraform.lock.hcl
+      - tfplan
 
 terraform_apply:
   stage: deploy
   image: *tf_image
+  needs:
+    - job: terraform_plan
+      artifacts: true
   script:
     - *add_ssh_key
     - *install_ansible
-    -  terraform apply -auto-approve tfplan
+    - terraform apply -auto-approve tfplan
   artifacts:
     paths:
-      - terraform/.terraform
-      - terraform/.terraform.lock.hcl
-      - terraform/terraform.tfstate
-  
+      - .terraform
+      - .terraform.lock.hcl
+      - terraform.tfstate
+  when: manual
 
-    
 deploy_student_app:
   stage: deploy
   image: python:3.12-slim
@@ -176,11 +178,13 @@ deploy_student_app:
     name: production
   when: manual
 
-
 terraform_delete:
-  stage: cleanup
+  stage: terraform-delete
   image: *tf_image
+  needs:
+    - job: terraform_apply
+      artifacts: true
   script:
     - *add_ssh_key
-    - cd terraform && terraform destroy -auto-approve
+    - terraform destroy -auto-approve
   when: manual
