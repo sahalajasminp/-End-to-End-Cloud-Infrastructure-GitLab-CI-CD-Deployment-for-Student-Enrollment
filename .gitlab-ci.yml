@@ -50,7 +50,7 @@ build_frontend:
       - frontend/dist/ 
     expire_in: 1 hour
 
-docker_build_java_services:
+docker_build_services:
   stage: package
   image: docker:27-cli
   services:
@@ -65,7 +65,10 @@ docker_build_java_services:
     - job: build_services
       parallel:
         matrix:
-          - SERVICE: $SERVICE
+          - SERVICE:
+              - course-service
+              - enrollment-service
+              - student-service
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   script:
@@ -73,6 +76,8 @@ docker_build_java_services:
     - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" "$SERVICE"
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
+
+        
 
 docker_build_frontend:
   stage: package
