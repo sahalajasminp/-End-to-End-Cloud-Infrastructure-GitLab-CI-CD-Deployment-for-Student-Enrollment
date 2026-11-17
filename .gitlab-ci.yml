@@ -175,7 +175,10 @@ deploy_student_app:
   needs:
     - job: terraform_apply
   before_script:
-    - python -m pip install --no-cache-dir ansible kubernetes awscli
+    - apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates
+    - curl -s "https://amazonaws.com" -o "awscliv2.zip"
+    - unzip -q awscliv2.zip && ./aws/install
+    - python -m pip install --no-cache-dir ansible kubernetes
     - ansible-galaxy collection install -r requirements.yml
     - aws eks update-kubeconfig --region ap-south-1 --name student-enrollment-eks
   script:
