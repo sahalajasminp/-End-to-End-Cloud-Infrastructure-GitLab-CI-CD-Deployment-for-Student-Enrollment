@@ -42,3 +42,9 @@ variable "region" {
   type = string
   default = "ap-south-1"
 }
+
+
+variable "ssh_ingress_cidr" {
+  description = "Your public IP address in CIDR notation, such as 203.0.113.10/32"
+  type        = string
+}
