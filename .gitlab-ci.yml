@@ -30,6 +30,12 @@ variables:
   name: hashicorp/terraform:latest
   entrypoint: [""]
 
+.tf_cache: &tf_cache
+  key: "terraform-$CI_COMMIT_REF_SLUG"
+  paths:
+    - .terraform/
+    - .terraform.lock.hcl
+
 build_services:
   stage: build
   image: maven:3.9-eclipse-temurin-21
@@ -127,28 +133,26 @@ terraform_init:
   stage: terraform-init
   image: *tf_image
   needs: []
+  cache: *tf_cache
   script:
+    - *add_ssh_key
     - terraform init -input=false
-  artifacts:
-    paths:
-      - .terraform/
-      - .terraform.lock.hcl
-    expire_in: 1 day
 
 terraform_plan:
   stage: terraform-plan
   image: *tf_image
   needs:
     - job: terraform_init
-      artifacts: true
+  cache:
+    <<: *tf_cache
+    policy: pull
   script:
     - *add_ssh_key
     - terraform plan -out=tfplan
   artifacts:
     paths:
-      - .terraform
-      - .terraform.lock.hcl
       - tfplan
+    expire_in: 1 day
 
 terraform_apply:
   stage: deploy
@@ -156,20 +160,23 @@ terraform_apply:
   needs:
     - job: terraform_plan
       artifacts: true
+  cache:
+    <<: *tf_cache
+    policy: pull
   script:
     - *add_ssh_key
     - *install_ansible
     - terraform apply -auto-approve tfplan
   artifacts:
     paths:
-      - .terraform
-      - .terraform.lock.hcl
       - terraform.tfstate
   when: manual
 
 deploy_student_app:
   stage: deploy
   image: python:3.12-slim
+  needs:
+    - job: terraform_apply
   before_script:
     - python -m pip install --no-cache-dir ansible kubernetes
     - ansible-galaxy collection install -r requirements.yml
@@ -185,6 +192,9 @@ terraform_delete:
   needs:
     - job: terraform_apply
       artifacts: true
+  cache:
+    <<: *tf_cache
+    policy: pull
   script:
     - *add_ssh_key
     - terraform destroy -auto-approve
