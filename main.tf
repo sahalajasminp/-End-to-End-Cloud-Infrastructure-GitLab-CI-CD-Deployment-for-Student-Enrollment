@@ -1,4 +1,12 @@
 terraform {
+  required_version = ">= 1.2.0"
+
+  backend "s3" {
+    bucket = "student-enrollmentapp"
+    key    = "student-enrollment/terraform.tfstate"
+    region = "ap-south-1"
+  }
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -13,7 +21,6 @@ terraform {
       version = "~> 2.4"
     }
   }
-  required_version = ">= 1.2.0"
 }
 
 provider "aws" {
@@ -140,6 +147,7 @@ resource "aws_instance" "web" {
     Name = "student-enrollment-ec2"
   }
 }
+
 resource "aws_iam_role" "eks_cluster" {
   name = "student-enrollment-eks-cluster-role"
 
@@ -148,11 +156,10 @@ resource "aws_iam_role" "eks_cluster" {
     Statement = [{
       Action    = "sts:AssumeRole"
       Effect    = "Allow"
-      Principal = { Service = "eks.amazonaws.com" }
+      Principal = { Service = "://amazonaws.com" }
     }]
   })
 }
-
 
 resource "aws_iam_role_policy_attachment" "eks_cluster_policy" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
@@ -167,11 +174,10 @@ resource "aws_iam_role" "eks_nodes" {
     Statement = [{
       Action    = "sts:AssumeRole"
       Effect    = "Allow"
-      Principal = { Service = "ec2.amazonaws.com" }
+      Principal = { Service = "://amazonaws.com" }
     }]
   })
 }
-
 
 resource "aws_iam_role_policy_attachment" "eks_worker_node_policy" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
