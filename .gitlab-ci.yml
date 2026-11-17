@@ -133,21 +133,20 @@ terraform_init:
   stage: terraform-init
   image: *tf_image
   needs: []
-  cache: *tf_cache
   script:
     - *add_ssh_key
     - terraform init -input=false
+    - terraform validate
+
 
 terraform_plan:
   stage: terraform-plan
   image: *tf_image
   needs:
     - job: terraform_init
-  cache:
-    <<: *tf_cache
-    policy: pull
   script:
     - *add_ssh_key
+    - terraform init -input=false
     - terraform plan -out=tfplan
   artifacts:
     paths:
@@ -160,12 +159,10 @@ terraform_apply:
   needs:
     - job: terraform_plan
       artifacts: true
-  cache:
-    <<: *tf_cache
-    policy: pull
   script:
     - *add_ssh_key
     - *install_ansible
+    - terraform init -input=false
     - terraform apply -auto-approve tfplan
   artifacts:
     paths:
