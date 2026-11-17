@@ -140,7 +140,6 @@ resource "aws_instance" "web" {
     Name = "student-enrollment-ec2"
   }
 }
-
 resource "aws_iam_role" "eks_cluster" {
   name = "student-enrollment-eks-cluster-role"
 
@@ -149,10 +148,11 @@ resource "aws_iam_role" "eks_cluster" {
     Statement = [{
       Action    = "sts:AssumeRole"
       Effect    = "Allow"
-      Principal = { Service = "://amazonaws.com" }
+      Principal = { Service = "eks.amazonaws.com" }
     }]
   })
 }
+
 
 resource "aws_iam_role_policy_attachment" "eks_cluster_policy" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
@@ -167,10 +167,11 @@ resource "aws_iam_role" "eks_nodes" {
     Statement = [{
       Action    = "sts:AssumeRole"
       Effect    = "Allow"
-      Principal = { Service = "://amazonaws.com" }
+      Principal = { Service = "ec2.amazonaws.com" }
     }]
   })
 }
+
 
 resource "aws_iam_role_policy_attachment" "eks_worker_node_policy" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
