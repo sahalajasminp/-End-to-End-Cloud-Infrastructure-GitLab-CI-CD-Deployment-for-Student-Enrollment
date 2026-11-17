@@ -156,7 +156,7 @@ resource "aws_iam_role" "eks_cluster" {
     Statement = [{
       Action    = "sts:AssumeRole"
       Effect    = "Allow"
-      Principal = { Service = "://amazonaws.com" }
+      Principal = { Service = "eks.amazonaws.com" }
     }]
   })
 }
@@ -174,7 +174,7 @@ resource "aws_iam_role" "eks_nodes" {
     Statement = [{
       Action    = "sts:AssumeRole"
       Effect    = "Allow"
-      Principal = { Service = "://amazonaws.com" }
+      Principal = { Service = "ec2.amazonaws.com" }
     }]
   })
 }
