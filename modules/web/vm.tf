@@ -93,6 +93,16 @@ resource "aws_instance" "web" {
   vpc_security_group_ids = [aws_security_group.ec2_sg.id]
   key_name               = aws_key_pair.ec2_key.key_name
 
+  user_data = 
+    #!/bin/bash
+    apt-get update -y
+    apt-get install -y nginx
+    systemctl enable nginx
+    systemctl start nginx
+    echo "Student Enrollment" > /var/www/html/index.html
+  
+
+
   tags = {
     Name = "student-enrollment-ec2"
   }
