@@ -128,7 +128,12 @@ terraform_init:
   image: *tf_image
   needs: []
   script:
-    - terraform init
+    - terraform init -input=false
+  artifacts:
+    paths:
+      - .terraform/
+      - .terraform.lock.hcl
+    expire_in: 1 day
 
 terraform_plan:
   stage: terraform-plan
