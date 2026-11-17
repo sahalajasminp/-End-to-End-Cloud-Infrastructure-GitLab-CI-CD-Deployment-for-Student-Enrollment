@@ -175,13 +175,15 @@ deploy_student_app:
   needs:
     - job: terraform_apply
   before_script:
-    - python -m pip install --no-cache-dir ansible kubernetes
+    - python -m pip install --no-cache-dir ansible kubernetes awscli
     - ansible-galaxy collection install -r requirements.yml
+    - aws eks update-kubeconfig --region ap-south-1 --name student-enrollment-eks
   script:
     - ansible-playbook -i inventory.ini deploy.yml -e "ansible_python_interpreter=$(python -c 'import sys; print(sys.executable)')"
   environment:
     name: production
   when: manual
+
 
 terraform_delete:
   stage: terraform-delete
