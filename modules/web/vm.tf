@@ -44,7 +44,7 @@ resource "tls_private_key" "ssh_key" {
 
 resource "aws_key_pair" "ec2_key" {
   key_name   = "student-enrollment-key"
-  public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIcEnwybAQZQ0d5UdBD9EpW2+WzYbnkqsQjMixkCUfcQ"
+  public_key = tls_private_key.ssh_key.public_key_openssh
 }
 
 resource "local_file" "private_key_pem" {
@@ -54,32 +54,7 @@ resource "local_file" "private_key_pem" {
 }
 
 
-resource "aws_security_group" "alb_sg" {
-  name        = "student-enrollment-alb-sg"
-  description = "Allow HTTP and HTTPS to ALB"
-  vpc_id      = module.vpc.vpc_id
 
-  ingress {
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  ingress {
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-}
 
 resource "aws_security_group" "ec2_sg" {
   name        = "student-enrollment-ec2-sg"
@@ -132,8 +107,8 @@ resource "aws_iam_role" "eks_cluster" {
     Statement = [{
       Action    = "sts:AssumeRole"
       Effect    = "Allow"
-      Principal = { Service = "://amazonaws.com" }
-    }]
+      Principal = { Service = "eks.amazonaws.com" }
+     }]
   })
 }
 
@@ -150,7 +125,7 @@ resource "aws_iam_role" "eks_nodes" {
     Statement = [{
       Action    = "sts:AssumeRole"
       Effect    = "Allow"
-      Principal = { Service = "://amazonaws.com" }
+      Principal = { Service = "ec2.amazonaws.com" }
     }]
   })
 }
