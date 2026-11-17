@@ -1,7 +1,10 @@
 stages:
   - build
   - package
+  - terraform-init
+  - terraform-plan
   - deploy
+  - terraform-delete
 
 variables:
   DOCKER_HOST: tcp://docker:2375
@@ -12,6 +15,26 @@ variables:
   ARTIFACT_DOWNLOAD_ATTEMPTS: "3"
   RESTORE_CACHE_ATTEMPTS: "3"
 
+.add_private_key: &add_ssh_key
+  - mkdir -p ~/.ssh
+  - cat "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+  - chmod 400 ~/.ssh/id_rsa
+
+.install_ansible: &install_ansible
+  - apk update
+  - apk add --no-cache python3 py3-pip ansible openssh-client
+  - pip3 install --break-system-packages kubernetes
+  - ansible-galaxy collection install kubernetes.core
+
+.tf_image: &tf_image
+  name: hashicorp/terraform:latest
+  entrypoint: [""]
+
+.tf_cache: &tf_cache
+  key: "terraform-$CI_COMMIT_REF_SLUG"
+  paths:
+    - .terraform/
+    - .terraform.lock.hcl
 
 build_services:
   stage: build
@@ -47,7 +70,7 @@ build_frontend:
     - npm run build
   artifacts:
     paths:
-      - frontend/dist/ 
+      - frontend/dist/
     expire_in: 1 hour
 
 docker_build_services:
@@ -77,8 +100,6 @@ docker_build_services:
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
 
-        
-
 docker_build_frontend:
   stage: package
   image: docker:27-cli
@@ -103,20 +124,56 @@ docker_build_ai_service:
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   script:
-
     - IMAGE="$CI_REGISTRY_IMAGE/ai-service"
     - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" -t "$IMAGE:latest" ai-service
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
 
-.install_ansible: &install_ansible
-  - apk update
-  - apk add python3
-  - apk add ansible
-    
+terraform_init:
+  stage: terraform-init
+  image: *tf_image
+  needs: []
+  script:
+    - *add_ssh_key
+    - terraform init -input=false
+    - terraform validate
+
+
+terraform_plan:
+  stage: terraform-plan
+  image: *tf_image
+  needs:
+    - job: terraform_init
+  script:
+    - *add_ssh_key
+    - terraform init -input=false
+    - terraform plan -out=tfplan
+  artifacts:
+    paths:
+      - tfplan
+    expire_in: 1 day
+
+terraform_apply:
+  stage: deploy
+  image: *tf_image
+  needs:
+    - job: terraform_plan
+      artifacts: true
+  script:
+    - *add_ssh_key
+    - *install_ansible
+    - terraform init -input=false
+    - terraform apply -auto-approve tfplan
+  artifacts:
+    paths:
+      - terraform.tfstate
+  when: manual
+
 deploy_student_app:
   stage: deploy
   image: python:3.12-slim
+  needs:
+    - job: terraform_apply
   before_script:
     - python -m pip install --no-cache-dir ansible kubernetes
     - ansible-galaxy collection install -r requirements.yml
@@ -124,4 +181,18 @@ deploy_student_app:
     - ansible-playbook -i inventory.ini deploy.yml -e "ansible_python_interpreter=$(python -c 'import sys; print(sys.executable)')"
   environment:
     name: production
+  when: manual
+
+terraform_delete:
+  stage: terraform-delete
+  image: *tf_image
+  needs:
+    - job: terraform_apply
+      artifacts: true
+  cache:
+    <<: *tf_cache
+    policy: pull
+  script:
+    - *add_ssh_key
+    - terraform destroy -auto-approve
   when: manual
