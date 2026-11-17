@@ -20,18 +20,20 @@ provider "aws" {
   region = "ap-south-1"
 }
 
+
+
 module "web" {
   source = "./modules/web"
 
-  project_name  = "student-enrollment"
-  domain_name   = "student-enrollment.site"
-  instance_type = "t3.micro"
+  project_name     = "student-enrollment"
+  domain_name      = "student-enrollment.site"
+  instance_type    = "t3.micro"
+  vpc_id           = module.vpc.vpc_id
+  subnet_ids       = module.vpc.public_subnets
+  eks_role_arn     = aws_iam_role.eks_cluster.arn
+  node_role_arn    = aws_iam_role.eks_nodes.arn
+  ssh_ingress_cidr = var.ssh_ingress_cidr
 
-  # Passes the 4 required variables from vpc.tf into modules/web
-  vpc_id        = module.vpc.vpc_id
-  subnet_ids    = module.vpc.public_subnets
-  eks_role_arn  = aws_iam_role.eks_cluster.arn
-  node_role_arn = aws_iam_role.eks_nodes.arn
 }
 
 output "alb_dns_name" {
