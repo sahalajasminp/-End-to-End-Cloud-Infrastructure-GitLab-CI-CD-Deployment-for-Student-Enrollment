@@ -123,7 +123,7 @@ resource "aws_security_group" "ec2_sg" {
 resource "aws_instance" "web" {
   ami                    = data.aws_ami.ubuntu.id
   instance_type          = "t3.micro"
-  subnet_id              = module.vpc.public_subnets[0]
+  subnet_id              = module.vpc.public_subnets
   vpc_security_group_ids = [aws_security_group.ec2_sg.id]
   key_name               = aws_key_pair.ec2_key.key_name
 
@@ -149,7 +149,7 @@ resource "aws_iam_role" "eks_cluster" {
     Statement = [{
       Action    = "sts:AssumeRole"
       Effect    = "Allow"
-      Principal = { Service = "eks.amazonaws.com" }
+      Principal = { Service = "://amazonaws.com" }
     }]
   })
 }
@@ -167,7 +167,7 @@ resource "aws_iam_role" "eks_nodes" {
     Statement = [{
       Action    = "sts:AssumeRole"
       Effect    = "Allow"
-      Principal = { Service = "ec2.amazonaws.com" }
+      Principal = { Service = "://amazonaws.com" }
     }]
   })
 }
@@ -191,6 +191,11 @@ resource "aws_eks_cluster" "main" {
   name     = "student-enrollment-eks"
   role_arn = aws_iam_role.eks_cluster.arn
 
+  access_config {
+    authentication_mode                         = "API_AND_CONFIG_MAP"
+    bootstrap_cluster_creator_admin_permissions = true
+  }
+
   vpc_config {
     subnet_ids = module.vpc.public_subnets
   }
@@ -203,7 +208,7 @@ resource "aws_eks_node_group" "nodes" {
   node_group_name = "student-enrollment-nodes"
   node_role_arn   = aws_iam_role.eks_nodes.arn
   subnet_ids      = module.vpc.public_subnets
-  instance_types  = ["t3.medium"]
+  instance_types  = ["t3.micro"]
 
   scaling_config {
     desired_size = 2
